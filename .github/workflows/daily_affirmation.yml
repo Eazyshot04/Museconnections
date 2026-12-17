@@ -1,0 +1,62 @@
+name: Daily Morning Affirmation Video (Job #3)
+
+# Schedule design (America/New_York start 4:30 AM, entry target 5:40 AM):
+# GitHub cron is UTC-only and scheduled runs can be delayed, so two
+# triggers are used: 08:30 UTC lands at 4:30 AM during EDT, 09:30 UTC
+# lands at 4:30 AM during EST. The script itself checks the New York
+# clock and exits SKIPPED_OUTSIDE_WINDOW unless it is 4:00-4:59 AM local,
+# and a dated idempotency check in the blackboard Doc makes a second or
+# late run harmless. The concurrency lock prevents overlapping runs.
+#
+# IMPORTANT: Do not push this workflow to a live repository until Ellaway
+# has approved the 3-video pilot. Manual dispatch defaults to dry_run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: read-only checks, zero paid calls, zero writes"
+        type: boolean
+        default: true
+  schedule:
+    - cron: "30 8 * * *" # 4:30 AM EDT (inert during EST: window gate exits)
+    - cron: "30 9 * * *" # 4:30 AM EST (inert during EDT: window gate exits)
+
+concurrency:
+  group: daily-affirmation-video
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  affirmation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Job #3
+        env:
+          # Secrets are entered by Ellaway himself in
+          # Settings -> Secrets and variables -> Actions. Never in chat,
+          # never in the repo.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_OAUTH_CREDENTIALS_JSON: ${{ secrets.GOOGLE_OAUTH_CREDENTIALS_JSON }}
+          DRIVE_INPUT_FOLDER_ID: ${{ secrets.DRIVE_INPUT_FOLDER_ID }}
+          # Optional: override the spoken delivery style, e.g.
+          # "warm, polished British English delivery". Default in code:
+          # "warm, confident delivery".
+          VOICE_STYLE: ${{ vars.VOICE_STYLE }}
+          SCHEDULED_RUN: ${{ github.event_name == 'schedule' }}
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
+        run: python daily_affirmation_job.py
