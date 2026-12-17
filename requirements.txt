@@ -1,0 +1,8 @@
+# Job #3 pinned dependencies (verified to exist on PyPI, 2026-12-17).
+# google-genai is pinned exactly: SDK 3.x defaults the Gemini API version
+# to v1, while Gemini Omni runs on the v1beta Interactions API surface, so
+# daily_affirmation_job.py also sets HttpOptions(api_version="v1beta").
+google-genai==3.11.1
+google-api-python-client==2.204.1
+google-auth==2.63.7
+google-auth-oauthlib==1.6.0
