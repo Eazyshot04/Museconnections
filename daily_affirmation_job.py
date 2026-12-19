@@ -273,6 +273,8 @@ def build_entry_text(
     if note:
         lines.append(f"Note: {note}")
     return "\n" + "\n".join(lines) + "\n"
+
+
 # --------------------------------------------------------------------------
 # Google / Gemini access (lazy imports so --self-test needs no deps)
 # --------------------------------------------------------------------------
@@ -475,16 +477,12 @@ def run(dry_run: bool) -> int:
     now_local = datetime.now(TZ)
     date_str = now_local.date().isoformat()
 
-    # Scheduled-run window guard: the two UTC crons (08:30 / 09:30) cover
-    # EDT and EST; only the one landing in 04:00-04:59 America/New_York
-    # proceeds. Manual runs are not window-gated.
-    if os.environ.get("SCHEDULED_RUN", "").lower() == "true":
-        if now_local.hour != 4:
-            print(
-                f"SKIPPED_OUTSIDE_WINDOW: local time {now_local:%H:%M} ET "
-                "is outside the 4:00-4:59 AM window."
-            )
-            return 0
+    # No time-of-day window gate (removed Dec 19, 2026 at Ellaway's
+    # direction): GitHub delivers scheduled runs hours late, so a 4 AM
+    # gate made every late run skip. The workday gate below and the
+    # dated-entry idempotency check in the blackboard are the protections
+    # that matter: an off day spends nothing, and a second run on the
+    # same date stops at the existing entry instead of generating twice.
 
     missing = [
         name
